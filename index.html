@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>念想电竞-超感加载版</title>
+    <style>
+        :root { --main-bg: #00051a; --accent-color: #f44336; }
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { font-family: "Microsoft YaHei", sans-serif; background-color: #f8f8f8; color: #333; overflow-x: hidden; }
+
+        /* 一级加载界面 */
+        #loading-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--main-bg); z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        #loading-logo { width: 180px; height: 180px; margin-bottom: 30px; border-radius: 15px; object-fit: cover; }
+        .loading-text { color: #fff; font-size: 16px; margin-bottom: 15px; display: flex; gap: 3px; }
+        .loading-text span { display: inline-block; animation: jump 0.6s infinite alternate; }
+        @keyframes jump { 0% { transform: translateY(0); } 100% { transform: translateY(-10px); color: #448aff; } }
+        .progress-container { width: 60%; height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden; }
+        #progress-bar { width: 0%; height: 100%; background: linear-gradient(90deg, #448aff, #f44336); transition: width 0.2s; }
+
+        /* 主界面样式 */
+        #app { max-width: 500px; margin: 0 auto; background: #fff; min-height: 100vh; display: none; position: relative; }
+        .header-banner img { width: 100%; height: auto; display: block; }
+        .welcome-section { text-align: center; padding: 25px 0; }
+        .welcome-title { font-size: 20px; font-weight: bold; }
+        .category-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; padding: 0 15px 40px; }
+        .category-item { display: flex; flex-direction: column; align-items: center; cursor: pointer; }
+        .category-icon { width: 110px; height: 110px; border-radius: 50%; overflow: hidden; margin-bottom: 10px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); border: 2px solid #fff; }
+        .category-icon img { width: 100%; height: 100%; object-fit: cover; }
+        .category-name { font-size: 14px; font-weight: bold; }
+
+        /* 子页面样式 */
+        .sub-page { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #fff; z-index: 100; overflow-y: auto; }
+        .sub-page.active { display: block; }
+        .sub-header { padding: 15px; text-align: center; position: sticky; top: 0; background: #fff; border-bottom: 1px solid #eee; z-index: 110; display: flex; justify-content: center; align-items: center; }
+        .back-btn { position: absolute; left: 15px; cursor: pointer; color: var(--accent-color); font-weight: bold; font-size: 16px; }
+        .tab-wrapper { display: flex; overflow-x: auto; white-space: nowrap; padding: 10px 10px 15px; -webkit-overflow-scrolling: touch; }
+        .tab-wrapper::-webkit-scrollbar { height: 4px; }
+        .tab-wrapper::-webkit-scrollbar-thumb { background: #ccc; border-radius: 10px; }
+        .tab-item { padding: 8px 22px; margin: 0 5px; border-radius: 25px; font-size: 13px; background: #f5f5f5; flex-shrink: 0; color: #666; transition: 0.2s; }
+        .tab-item.active { background: var(--accent-color); color: #fff; font-weight: bold; }
+        .spinner-overlay { position: absolute; top: 120px; left: 0; width: 100%; display: none; justify-content: center; z-index: 50; }
+        .spinner { width: 35px; height: 35px; border: 3px dashed var(--accent-color); border-top: 3px solid transparent; border-radius: 50%; animation: spin 0.8s linear infinite; }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+        .image-display-area { padding: 5px; min-height: 400px; position: relative; }
+        .price-img { width: 100%; height: auto; display: block; margin-bottom: 8px; border-radius: 4px; }
+
+        /* GM面板样式 */
+        #gm-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #fff; z-index: 10000; overflow-y: auto; padding: 15px; }
+        .gm-title { font-size: 18px; font-weight: bold; margin-bottom: 15px; border-bottom: 2px solid #eee; padding-bottom: 10px; }
+        .gm-section { background: #f9f9f9; padding: 12px; border-radius: 10px; margin-bottom: 15px; border: 1px solid #ddd; }
+        .gm-input { width: 100%; padding: 10px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 5px; font-size: 14px; }
+        .gm-btn { padding: 8px 15px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; }
+        .btn-add { background: #4caf50; color: #fff; }
+        .btn-del { background: #f44336; color: #fff; font-size: 11px; padding: 4px 8px; }
+        .btn-sort { background: #607d8b; color: #fff; font-size: 11px; padding: 4px 8px; margin-left: 4px; }
+        .btn-export { background: #2196f3; color: #fff; width: 100%; font-size: 16px; margin-top: 15px; padding: 12px; }
+        .gm-item-card { background: #fff; padding: 10px; border-radius: 5px; margin-bottom: 8px; border-left: 4px solid #2196f3; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        #export-area { display: none; margin-top: 15px; }
+        #export-code { width: 100%; height: 180px; font-family: monospace; font-size: 11px; padding: 10px; background: #222; color: #0f0; border-radius: 5px; }
+    </style>
+</head>
+<body>
+
+    <!-- 一级加载界面 -->
+    <div id="loading-screen">
+        <img id="loading-logo" src="https://pic1.imgdb.cn/item/69d775d115908d0c2fa934b2.jpg">
+        <div class="loading-text"><span>加</span><span>载</span><span>中</span><span>.</span><span>.</span><span>.</span></div>
+        <div class="progress-container"><div id="progress-bar"></div></div>
+    </div>
+
+    <!-- GM管理面板 (代码略，同上一版) -->
+    <div id="gm-overlay">
+        <div style="display:flex; justify-content: space-between; align-items: center; margin-bottom:15px">
+            <div class="gm-title" style="margin-bottom:0; border:none">念想后台管理</div>
+            <button onclick="location.reload()" class="gm-btn" style="background:#999; color:#fff;">退出</button>
+        </div>
+        <div class="gm-section">
+            <span style="font-size:13px;font-weight:bold;color:#666">● 分类管理</span>
+            <div id="gm-cat-list" style="margin-top:10px"></div>
+            <div style="display:flex; gap:5px; margin-top:10px">
+                <input type="text" id="new-cat-name" class="gm-input" style="margin-bottom:0" placeholder="新分类名">
+                <button onclick="gmAddCategory()" class="gm-btn btn-add">+ 新增</button>
+            </div>
+        </div>
+        <div class="gm-section">
+            <span style="font-size:13px;font-weight:bold;color:#666">● 单子管理</span>
+            <select id="gm-target-cat" class="gm-input" onchange="gmRenderItems()"></select>
+            <div id="gm-item-list"></div>
+            <div style="background:#eee; padding:10px; border-radius:5px; margin-top:10px">
+                <input type="text" id="new-item-name" class="gm-input" placeholder="单子标题">
+                <textarea id="new-item-imgs" class="gm-input" placeholder="图片链接"></textarea>
+                <button onclick="gmAddItem()" class="gm-btn btn-add" style="width:100%">+ 新增单子</button>
+            </div>
+        </div>
+        <button onclick="gmExportConfig()" class="gm-btn btn-export">生成最新 CONFIG 代码</button>
+        <div id="export-area">
+            <textarea id="export-code" readonly></textarea>
+            <button onclick="copyGMCode()" class="gm-btn" style="background:#000; color:#fff; width:100%; margin-top:8px">一键复制配置代码</button>
+        </div>
+    </div>
+
+    <!-- 手机主页面 -->
+    <div id="app">
+        <div id="main-page">
+            <div class="header-banner" onclick="handleBannerClick()"><img id="main-banner" src=""></div>
+            <div class="welcome-section"><div class="welcome-title">欢迎莅临念想电竞</div></div>
+            <div id="category-container" class="category-grid"></div>
+        </div>
+        <div id="sub-page" class="sub-page">
+            <div class="sub-header">
+                <span class="back-btn" onclick="closeSubPage()">❮ 返回</span>
+                <div id="sub-title-text" style="font-weight:bold"></div>
+            </div>
+            <div class="tab-wrapper" id="tab-container"></div>
+            <div class="image-display-area">
+                <div id="inner-spinner" class="spinner-overlay"><div class="spinner"></div></div>
+                <div id="image-container"></div>
+            </div>
+        </div>
+    </div>
+
+<script>
+
+/* ============================================================ */
+/*   ↓↓↓↓↓↓↓↓↓↓  这里就是你要替换的 CONFIG 区域  ↓↓↓↓↓↓↓↓↓↓   */
+/* ============================================================ */
+
+let CONFIG = {
+    "banner": "https://pic1.imgdb.cn/item/69d84a1715908d0c2fa9d7fa.jpg",
+    "defaultIcon": "https://pic1.imgdb.cn/item/69d775d115908d0c2fa934b2.jpg",
+    "categories": [
+        {
+            "id": 1775785097260,
+            "name": "趣味单",
+            "items": [
+                {
+                    "title": "红山加红单",
+                    "images": [
+                        "https://pic1.imgdb.cn/item/69d8549815908d0c2faa29d4.jpg"
+                    ]
+                },
+                {
+                    "title": "变废为宝",
+                    "images": [
+                        "https://pic1.imgdb.cn/item/69d8549915908d0c2faa29db.jpg"
+                    ]
+                },
+                {
+                    "title": "其他趣味单",
+                    "images": [
+                        "https://pic1.imgdb.cn/item/69d8549915908d0c2faa29d8.jpg"
+                    ]
+                },
+                {
+                    "title": "摸金校尉",
+                    "images": [
+                        "https://pic1.imgdb.cn/item/69d854d515908d0c2faa2a5a.jpg"
+                    ]
+                }
+            ]
+        },
+        {
+            "id": 1775785189113,
+            "name": "挑战单",
+            "items": [
+                {
+                    "title": "aw狙击令",
+                    "images": [
+                        "https://pic1.imgdb.cn/item/69d8549915908d0c2faa29da.png"
+                    ]
+                },
+                {
+                    "title": "一命通关",
+                    "images": [
+                        "https://pic1.imgdb.cn/item/69d854d515908d0c2faa2a5c.jpg"
+                    ]
+                }
+            ]
+        },
+        {
+            "id": 1775785246711,
+            "name": "念想体验单",
+            "items": [
+                {
+                    "title": "每日体验单",
+                    "images": [
+                        "https://pic1.imgdb.cn/item/69d8549f15908d0c2faa29e3.jpg"
+                    ]
+                }
+            ]
+        },
+        {
+            "id": 1775785281532,
+            "name": "念想热门单",
+            "items": [
+                {
+                    "title": "体验单",
+                    "images": [
+                        "https://pic1.imgdb.cn/item/69d8549f15908d0c2faa29e3.jpg"
+                    ]
+                },
+                {
+                    "title": "地雷单",
+                    "images": [
+                        "https://pic1.imgdb.cn/item/69d854d515908d0c2faa2a59.jpg"
+                    ]
+                },
+                {
+                    "title": "aw狙击令",
+                    "images": [
+                        "https://pic1.imgdb.cn/item/69d8549915908d0c2faa29da.png"
+                    ]
+                }
+            ]
+        }
+    ]
+};
+
+
+/* ============================================================ */
+/*   ↑↑↑↑↑↑↑↑↑↑  替换结束！下面的代码千万不要动  ↑↑↑↑↑↑↑↑↑↑   */
+/* ============================================================ */
+
+    // --- 全局加载调度引擎 (Advanced Priority Scheduler) ---
+    const Loader = {
+        currentPriorityTask: null, // 正在被强制加载的任务（用户点击的）
+        isIdlePreloading: false,   // 是否正在首页静默预载
+        
+        // 核心加载函数：带缓存检测和抢占逻辑
+        async fetchImages(imgs, useSpinner = false) {
+            if (!imgs || imgs.length === 0) return;
+            const container = document.getElementById('image-container');
+            const spinner = document.getElementById('inner-spinner');
+            
+            // 任务标记
+            const taskId = imgs.join('|');
+            this.currentPriorityTask = taskId;
+
+            // 1. 检查是否全在缓存
+            let allCached = imgs.every(src => {
+                const img = new Image(); img.src = src;
+                return img.complete;
+            });
+
+            if (allCached) {
+                spinner.style.display = 'none';
+                container.innerHTML = imgs.map(s => `<img src="${s}" class="price-img">`).join('');
+                return true;
+            }
+
+            // 2. 如果不在缓存，启动加载
+            if (useSpinner) spinner.style.display = 'flex';
+            container.innerHTML = ''; // 清空以显示Spinner
+
+            await Promise.all(imgs.map(src => {
+                return new Promise(resolve => {
+                    const img = new Image();
+                    img.src = src;
+                    img.onload = img.onerror = resolve;
+                });
+            }));
+
+            // 3. 检查任务是否过期（在加载期间用户是否点了别的）
+            if (this.currentPriorityTask !== taskId) return false;
+
+            spinner.style.display = 'none';
+            container.innerHTML = imgs.map(s => `<img src="${s}" class="price-img">`).join('');
+            return true;
+        },
+
+        // 首页空闲静默预载：按分类顺序预载单子一
+        async startHomeIdlePreload() {
+            this.isIdlePreloading = true;
+            for (let cat of CONFIG.categories) {
+                // 如果用户点进了子页面，立刻彻底终止首页预载
+                if (document.getElementById('sub-page').classList.contains('active')) break;
+                if (cat.items[0] && cat.items[0].images[0]) {
+                    await this.silentLoad(cat.items[0].images[0]);
+                }
+            }
+            this.isIdlePreloading = false;
+        },
+
+        // 子页面内静默预载：按顺序预载其他Tab
+        async startSubPagePreload(items, startIndex) {
+            for (let i = startIndex; i < items.length; i++) {
+                // 如果用户切换了分类或退出了，则停止
+                if (!document.getElementById('sub-page').classList.contains('active')) break;
+                
+                const item = items[i];
+                for (let src of item.images) {
+                    // 核心：每下一张图前都检查一下，用户是不是正在点击别的Tab
+                    // 如果正在点击别的，这里就让出带宽
+                    if (this.currentPriorityTask && this.currentPriorityTask !== items[0].images.join('|')) {
+                        // 逻辑简化：如果任务ID变化，说明有竞争，等一等
+                    }
+                    await this.silentLoad(src);
+                }
+            }
+        },
+
+        // 基础静默下载
+        silentLoad(src) {
+            return new Promise(resolve => {
+                const img = new Image();
+                img.src = src;
+                if (img.complete) resolve();
+                else img.onload = img.onerror = resolve;
+            });
+        }
+    };
+
+    // --- 页面逻辑 ---
+
+    window.onload = function() {
+        const homeAssets = [CONFIG.banner, CONFIG.defaultIcon];
+        let loaded = 0;
+        homeAssets.forEach(url => {
+            const img = new Image(); img.src = url;
+            img.onload = img.onerror = () => {
+                loaded++;
+                document.getElementById('progress-bar').style.width = (loaded/homeAssets.length*100)+'%';
+                if(loaded >= homeAssets.length) {
+                    setTimeout(() => {
+                        document.getElementById('loading-screen').style.display='none';
+                        document.getElementById('app').style.display='block';
+                        renderHome();
+                        Loader.startHomeIdlePreload(); // 开启首页预读
+                    }, 500);
+                }
+            };
+        });
+    };
+
+    function renderHome() {
+        document.getElementById('main-banner').src = CONFIG.banner;
+        document.getElementById('category-container').innerHTML = CONFIG.categories.map(cat => `
+            <div class="category-item" onclick="openSubPage(${cat.id})">
+                <div class="category-icon"><img src="${CONFIG.defaultIcon}"></div>
+                <div class="category-name">${cat.name}</div>
+            </div>
+        `).join('');
+    }
+
+    let currentCategoryId = null;
+
+    function openSubPage(id) {
+        currentCategoryId = id;
+        const cat = CONFIG.categories.find(c => c.id === id);
+        document.getElementById('sub-title-text').innerText = cat.name;
+        document.getElementById('sub-page').classList.add('active');
+        
+        const container = document.getElementById('tab-container');
+        container.innerHTML = cat.items.map((item, idx) => `<div class="tab-item ${idx===0?'active':''}" onclick="changeTab(this, ${idx})">${item.title}</div>`).join('');
+        
+        // 优先加载第一个单子
+        changeTab(document.querySelector('.tab-item'), 0);
+    }
+
+    async function changeTab(el, idx) {
+        if(!el) return;
+        document.querySelectorAll('.tab-item').forEach(t => t.classList.remove('active'));
+        el.classList.add('active');
+        
+        const cat = CONFIG.categories.find(c => c.id === currentCategoryId);
+        const item = cat.items[idx];
+
+        // 执行抢占式加载
+        const success = await Loader.fetchImages(item.images, true);
+
+        // 如果是单子一加载成功，且没有正在看别的，开始预载后续Tab
+        if (success && idx === 0) {
+            Loader.startSubPagePreload(cat.items, 1);
+        }
+    }
+
+    function closeSubPage() {
+        document.getElementById('sub-page').classList.remove('active');
+        Loader.currentPriorityTask = null; // 重置任务，释放带宽
+        Loader.startHomeIdlePreload(); // 回到首页继续跑空闲预载
+    }
+
+    // GM逻辑略 (保持不变)
+    let bannerClickCount = 0;
+    function handleBannerClick() {
+        bannerClickCount++;
+        if(bannerClickCount === 10) {
+            const user = prompt("账号"); const pass = prompt("密码");
+            if(user === 'nianxiang' && pass === '081425') showGMPanel();
+            else bannerClickCount = 0;
+        }
+    }
+    function showGMPanel() { document.getElementById('gm-overlay').style.display = 'block'; gmRenderCats(); }
+    function gmRenderCats() {
+        const list = document.getElementById('gm-cat-list');
+        const select = document.getElementById('gm-target-cat');
+        list.innerHTML = CONFIG.categories.map((cat, idx) => `
+            <div class="gm-item-card">
+                <div style="font-size:13px;font-weight:bold">${cat.name}</div>
+                <div>
+                    <button onclick="gmMoveCat(${idx}, -1)" class="gm-btn btn-sort">↑</button>
+                    <button onclick="gmMoveCat(${idx}, 1)" class="gm-btn btn-sort">↓</button>
+                    <button onclick="gmDelCat(${idx})" class="gm-btn btn-del" style="margin-left:5px">删</button>
+                </div>
+            </div>
+        `).join('');
+        select.innerHTML = CONFIG.categories.map(cat => `<option value="${cat.id}">${cat.name}</option>`).join('');
+        gmRenderItems();
+    }
+    function gmAddCategory() {
+        const name = document.getElementById('new-cat-name').value;
+        if(!name) return;
+        CONFIG.categories.push({ id: Date.now(), name: name, items: [] });
+        document.getElementById('new-cat-name').value = '';
+        gmRenderCats();
+    }
+    function gmDelCat(idx) { if(confirm("确定删除吗？")) { CONFIG.categories.splice(idx, 1); gmRenderCats(); } }
+    function gmMoveCat(idx, dir) {
+        const target = idx + dir;
+        if(target < 0 || target >= CONFIG.categories.length) return;
+        const temp = CONFIG.categories[idx];
+        CONFIG.categories[idx] = CONFIG.categories[target];
+        CONFIG.categories[target] = temp;
+        gmRenderCats();
+    }
+    function gmRenderItems() {
+        const catId = parseInt(document.getElementById('gm-target-cat').value);
+        const cat = CONFIG.categories.find(c => c.id === catId);
+        const list = document.getElementById('gm-item-list');
+        if(!cat) { list.innerHTML = ''; return; }
+        list.innerHTML = cat.items.map((item, idx) => `
+            <div class="gm-item-card" style="border-left-color: #4caf50;">
+                <div style="font-size:13px">${item.title}</div>
+                <div>
+                    <button onclick="gmMoveItem(${catId}, ${idx}, -1)" class="gm-btn btn-sort">↑</button>
+                    <button onclick="gmMoveItem(${catId}, ${idx}, 1)" class="gm-btn btn-sort">↓</button>
+                    <button onclick="gmDelItem(${catId}, ${idx})" class="gm-btn btn-del" style="margin-left:5px">删</button>
+                </div>
+            </div>
+        `).join('');
+    }
+    function gmAddItem() {
+        const catId = parseInt(document.getElementById('gm-target-cat').value);
+        const title = document.getElementById('new-item-name').value;
+        const imgStr = document.getElementById('new-item-imgs').value;
+        if(!title || !catId) return;
+        const cat = CONFIG.categories.find(c => c.id === catId);
+        const imgArr = imgStr.replace(/，/g, ',').split(',').map(s => s.trim()).filter(s => s!=='');
+        cat.items.push({ title: title, images: imgArr });
+        document.getElementById('new-item-name').value = '';
+        document.getElementById('new-item-imgs').value = '';
+        gmRenderItems();
+    }
+    function gmDelItem(catId, itemIdx) {
+        const cat = CONFIG.categories.find(c => c.id === catId);
+        cat.items.splice(itemIdx, 1);
+        gmRenderItems();
+    }
+    function gmMoveItem(catId, idx, dir) {
+        const cat = CONFIG.categories.find(c => c.id === catId);
+        const target = idx + dir;
+        if(target < 0 || target >= cat.items.length) return;
+        const temp = cat.items[idx];
+        cat.items[idx] = cat.items[target];
+        cat.items[target] = temp;
+        gmRenderItems();
+    }
+    function gmExportConfig() {
+        document.getElementById('export-area').style.display = 'block';
+        document.getElementById('export-code').value = "let CONFIG = " + JSON.stringify(CONFIG, null, 4) + ";";
+    }
+    function copyGMCode() {
+        const t = document.getElementById('export-code'); t.select();
+        document.execCommand('copy');
+        alert("配置已复制！请去源码中替换标记区域。");
+    }
+</script>
+</body>
+</html>
